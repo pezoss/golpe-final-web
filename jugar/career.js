@@ -16,13 +16,13 @@ const DIVS = [
 const DIV = Object.fromEntries(DIVS.map(d => [d.id, d]));
 /* four promotions, from the local circuit to the best in the world. Levels are the average rating of each part of the roster. */
 const ORGS = [
-  {id:'circuito', name:'Circuito Regional', tier:0, lvl:'Baja', size:18, ranked:8, champ:64, top:61, bot:55, rest:[46,54], purse:.06, min:1500,
+  {id:'circuito', name:'Circuito Regional', tier:0, lvl:'Baja', size:18, ranked:8, champ:67, top:64, bot:59, rest:[52,59.5], purse:.06, min:1500,
     desc:'Veladas pequeñas en pabellones. Aquí empieza casi todo el mundo.'},
-  {id:'jaula', name:'Jaula de Hierro', tier:1, lvl:'Normal', size:20, ranked:10, champ:69, top:66, bot:59, rest:[49,57], purse:.14, min:3000,
+  {id:'jaula', name:'Jaula de Hierro', tier:1, lvl:'Normal', size:20, ranked:10, champ:73.5, top:70.5, bot:63.5, rest:[55,62.5], purse:.14, min:3000,
     desc:'Promotora nacional con televisión. Buen escaparate para dar el salto.'},
-  {id:'dominio', name:'Dominio MMA', tier:2, lvl:'Alta', size:22, ranked:12, champ:77, top:74, bot:64, rest:[53,61], purse:.35, min:6000,
+  {id:'dominio', name:'Dominio MMA', tier:2, lvl:'Alta', size:22, ranked:12, champ:81, top:78, bot:69, rest:[59.5,67], purse:.35, min:6000,
     desc:'La segunda liga del mundo. Muchos de sus campeones acaban en Olimpo.'},
-  {id:'olimpo', name:'Olimpo FC', tier:3, lvl:'Muy alta', size:26, ranked:15, champ:85, top:82.5, bot:67.8, rest:[57,66], purse:1, min:10000,
+  {id:'olimpo', name:'Olimpo FC', tier:3, lvl:'Muy alta', size:26, ranked:15, champ:88.5, top:86, bot:72, rest:[62,70], purse:1, min:10000,
     desc:'La mejor organización del planeta. Su cinturón es el más importante.'}];
 const ORG = Object.fromEntries(ORGS.map(o => [o.id, o]));
 const LK = (org, div) => org + '/' + div;
@@ -183,7 +183,7 @@ function createFighter(st, {name, nick, country, style, div, cm}) {
   const sb = STYLES[style], attr = {}, [hMin, hMax] = heightRange(div);
   for (const [k] of ATTR) attr[k] = r1(clamp(58 + sb[k] * .8 + gauss() * 2, 40, 80));
   const id = 'f' + (st.seq++), h = Math.round(clamp(cm || (hMin + hMax) / 2, hMin, hMax));
-  const f = {id, name, nick: nick || '', country, style, org: 'circuito', div, attr, pot: Math.round(86 + R() * 8), bw: -25 * 52 - ri(0, 20),
+  const f = {id, name, nick: nick || '', country, style, org: 'circuito', div, attr, pot: Math.round(84 + R() * 8), bw: -25 * 52 - ri(0, 20),
     cm: h, reach: h + ri(-1, 6), walk: r1(DIV[div].kg * 1.09), wear: 2, w: 0, l: 0, d: 0, ko: 0, sub: 0, last: [], fightAt: 1e9, booked: false, injUntil: 0, me: true};
   st.f[id] = f; st.div[LK('circuito', div)].push(id); st.names[name] = 1;
   setMe(st, id, 20000);
@@ -213,9 +213,10 @@ function news(st, s) { st.news.unshift(`${dateLbl(st.date)}: ${s}`); st.news.len
 function aiPlan(o, m) {
   const a = o.attr, b = m.attr;
   if (a.sue > b.sue + 8 && a.luc >= b.luc - 3) return 'sumision';
-  if (a.luc > b.luc + 6) return 'suelo';
+  if (a.luc > b.luc + 6) return a.car > b.car + 4 && a.pot > 68 ? 'gnp' : R() < .3 ? 'clinch' : 'suelo';
   if (b.luc > a.luc + 8) return a.def > b.def + 3 ? 'contra' : 'presion';
   if (a.pot > b.pot + 8 && a.pot > 78) return 'ko';
+  if (a.pat > b.pat + 8) return a.pot > 76 && R() < .4 ? 'altas' : 'piernas';
   if (a.pot > b.pot + 5 || a.box > b.box + 5) return 'presion';
   return a.def > 72 ? 'contra' : 'equilibrado';
 }
@@ -404,7 +405,7 @@ function setAgent(st, id) {
 function promoChance(st) {
   const m = me(st), o = ORG[m.org]; if (o.tier >= 3) return 0;
   const i = idxOf(st, m.id), nx = ORGS[o.tier + 1], q = AGENTS[st.agent].q;
-  const p = .02 + .05 * Math.min(st.streak, 4) + (i === 0 ? .35 : i <= 3 ? .14 : i <= o.ranked ? .04 : 0) + q * .05 + (ovr(m) - nx.bot) / 34;
+  const p = .04 * Math.min(st.streak, 4) + (i === 0 ? .35 : i <= 3 ? .14 : i <= o.ranked ? .04 : 0) + q * .04 + (ovr(m) - nx.bot) / 40;
   return clamp(p, 0, .85);
 }
 function moveOrg(st, f, org) {
@@ -482,7 +483,7 @@ function trainBlock(st, key, inten) {
   for (const [k, w] of Object.entries(D2.gain)) {
     const coach = s.coaches.includes(key) ? 1.3 : 1;
     const room = clamp((m.pot - m.attr[k]) / 12, .03, 1);
-    const g = 5.4 * w * gym * coach * growF(age, m.div) * room * I.g * (st.fat > 70 ? .6 : 1);
+    const g = 5 * w * gym * coach * growF(age, m.div) * room * I.g * (st.fat > 70 ? .6 : 1);
     const before = m.attr[k]; m.attr[k] = r1(Math.min(99, m.attr[k] + g)); if (m.attr[k] > before) gains[k] = r1(m.attr[k] - before);
   }
   const fat = D2.fat > 0 ? D2.fat * I.f : D2.fat;
@@ -539,7 +540,7 @@ function scoutInfo(st) {
     if (a.sue > 80) notes.push('Muy peligroso en el suelo: cuidado con las sumisiones.');
     if (a.luc > 80) notes.push('Gran luchador: te va a intentar derribar.');
   }
-  if (lvl >= 2) notes.push(`Cómo suele pelear: ${{equilibrado:'mezcla todo sin arriesgar', presion:'sale a presionar y a cambiar golpes', contra:'espera atrás para contragolpear', suelo:'busca derribarte y controlarte', sumision:'busca derribarte y cazar la sumisión', ko:'va a por el KO desde el primer segundo'}[c.pref]}. Aunque a veces cambia de plan.`);
+  if (lvl >= 2) notes.push(`Cómo suele pelear: ${{equilibrado:'mezcla todo sin arriesgar', presion:'sale a presionar y a cambiar golpes', contra:'espera atrás para contragolpear', suelo:'busca derribarte y controlarte', sumision:'busca derribarte y cazar la sumisión', ko:'va a por el KO desde el primer segundo', piernas:'te castiga las piernas con patadas bajas', altas:'lanza patadas altas buscando la cabeza', clinch:'te ata contra la jaula y te desgasta', gnp:'te derriba y te machaca desde arriba'}[c.pref]}. Aunque a veces cambia de plan.`);
   if (lvl >= 3) notes.push(`Ha subido el volumen de trabajo con: ${aiPlan(o, m) === c.pref ? 'lo de siempre, no esperes sorpresas' : 'algo distinto a lo habitual'}.`);
   return {lvl, attrs, notes, last: o.last.filter(x => x && x.res)};
 }
@@ -561,7 +562,11 @@ function finishFight(st, ft) {
   const ag = AGENTS[st.agent] || AGENTS.local;
   const pay = Math.round((c.show + (win ? c.win : 0)) * (1 + ag.bonus));
   let bonus = 0, fine = 0;
-  if (win && r.method !== 'DEC' && R() < .45) bonus = Math.max(o.min, Math.round(50000 * o.purse / 500) * 500);
+  // a KO always pays a bonus (more if it comes early); a submission often does
+  let bonusWhy = '';
+  const bUnit = Math.max(o.min, Math.round(50000 * o.purse / 500) * 500);
+  if (win && r.method === 'KO') { bonus = Math.round(bUnit * (r.round === 1 ? 1.5 : 1) / 100) * 100; bonusWhy = r.round === 1 ? 'bonus por KO en el primer round' : 'bonus por KO'; }
+  else if (win && r.method === 'SUM' && R() < .6) { bonus = bUnit; bonusWhy = 'bonus por sumisión de la noche'; }
   if (c.wi.me.miss) { fine = Math.round(c.show * .2); }
   const gross = pay + bonus - fine, cut = 1 - ag.cut, net = Math.round(gross * cut);
   st.money += net; st.earned += net;
@@ -591,7 +596,7 @@ function finishFight(st, ft) {
     cutFrom = o.name; moveOrg(st, m, ORGS[o.tier - 1].id); st.contract = null;
     news(st, `${o.name} no renueva a ${m.name} tras tres derrotas seguidas. Vuelve a ${ORG[m.org].name}.`);
   }
-  return {net, pay, bonus, fine, rec, exp, gross, cut: ag.cut, contract, cutFrom};
+  return {net, pay, bonus, bonusWhy, fine, rec, exp, gross, cut: ag.cut, contract, cutFrom};
 }
 function finishRecovery(st) { advance(st, Math.max(0, st.recoverUntil - st.date) + ri(2, 5)); if (!halted(st)) genOffers(st); }
 function changeDivision(st, dir) {

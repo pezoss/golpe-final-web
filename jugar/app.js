@@ -259,7 +259,7 @@ $('phase').onclick = e => {
   else if (a === 'start') { if (!C.startCamp(st, setup)) return; setup = null; }
   else if (a === 'train') C.trainBlock(st, st.sel, st.inten);
   else if (a === 'sponsor') { b.disabled = true; ADS.reward().then(ok => { if (ok && st.camp) { st.camp.sponsor = true; st.money += 5000; st.news.unshift(`${C.dateLbl(st.date)}: Un patrocinador te paga 5.000 €.`); } persist(); renderHub(); }); return; }
-  else if (a === 'weigh') { if (!st.camp.wi) C.weighIn(st); persist(); return renderPre(); }
+  else if (a === 'weigh') { if (!st.camp) return renderHub(); if (!st.camp.wi) C.weighIn(st); persist(); return renderPre(); }
   else if (a === 'up' || a === 'down') C.changeDivision(st, a === 'up' ? 1 : -1);
   else if (a === 'retire') { if (!confirm2('Confirmar: retirarme para siempre')) return; C.retire(st); }
   else return;
@@ -403,7 +403,7 @@ function showResult() {
   $('rCards').textContent = r.scores ? 'Tarjetas: ' + r.scores.map(([x, y]) => `${x}-${y}`).join(' · ') : '';
   $('rStats').innerHTML = statRows(m.name, o.name, a.tot, b.tot);
   const after = C.idxOf(st, m.id), mo = M().org;
-  $('rMoney').innerHTML = `Bolsa ${eur(money.pay)}${money.bonus ? ` + bonus por actuación de la noche ${eur(money.bonus)}` : ''}${money.fine ? ` − multa por no dar el peso ${eur(money.fine)}` : ''} − ${Math.round(money.cut * 100)} % del representante = <b>${eur(money.net)}</b>.<br>
+  $('rMoney').innerHTML = `Bolsa ${eur(money.pay)}${money.bonus ? ` + <b style="color:var(--gold)">${money.bonusWhy} ${eur(money.bonus)}</b>` : ''}${money.fine ? ` − multa por no dar el peso ${eur(money.fine)}` : ''} − ${Math.round(money.cut * 100)} % del representante = <b>${eur(money.net)}</b>.<br>
     ${after > ORG[mo].ranked ? `Sin ranking en el ${DIV[m.div].name.toLowerCase()} de ${ORG[mo].name}.` : `Ahora es ${C.rankLbl(after, mo).toLowerCase()} del ${DIV[m.div].name.toLowerCase()} de ${ORG[mo].name}.`} Baja médica: ${money.rec} semanas.${money.exp.length ? ` La experiencia le hace mejorar en ${[...new Set(money.exp)].map(k => AN[k].toLowerCase()).join(', ')}.` : ''}
     ${money.contract ? `<br><b style="color:var(--gold)">¡${ORG[money.contract].name} quiere ficharlo!</b> Podrás responder cuando acabe la recuperación.` : ''}
     ${money.cutFrom ? `<br><b class="warn">${money.cutFrom} no le renueva el contrato tras tres derrotas seguidas: vuelve a ${ORG[mo].name}.</b>` : ''}`;
