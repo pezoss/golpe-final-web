@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Golpe Final: MMA Manager</title>
+<meta name="claude:search" content="Juego de mánager de MMA por temporadas desde 2027: creas o eliges un luchador ficticio, aceptas peleas de la liga, pagas el campamento, decides entrenamiento, descanso, corte de peso y plan, y ves los combates simulados con animación y narración hasta pelear por el cinturón y retirarte. Estilo noche de combate con jaula, rojo y dorado; parecido a Football Manager de artes marciales mixtas.">
+<link href="fonts.css" rel="stylesheet">
+<style>
+/* VOICE: fight-night broadcast meets a manager's desk: loud headlines, calm dense panels
+   IDEA: the fight card, the camp whiteboard and the TV graphics of an MMA event
+   PICTURE: the live cage where your fighter's fights play out; the belt as the goal
+   COLOUR and TYPE: arena night #0b0e16, canvas red #e1252f, belt gold #ffc531, cream ink; Anton + Barlow Condensed
+   LAYOUT: one screen per step (pick, camp, plan, fight, result), panels in a grid that stacks on phones */
+:root{color-scheme:dark;--bg:#0b0e16;--p1:#131826;--p2:#1b2131;--ink:#f3efe6;--mute:#a3abbd;--red:#e1252f;--gold:#ffc531;--blue:#3fd0ff;--line:rgba(243,239,230,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Barlow Condensed",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh}
+.scr{min-height:100vh;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.scr[hidden],[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;margin:0;line-height:1}
+h1{font-size:clamp(56px,11vw,120px);line-height:.86}
+h1 span{color:var(--red)}
+h2{font-size:clamp(28px,4.5vw,44px)}
+h3{font-size:22px;margin-bottom:10px}
+p{margin:0 0 8px}
+.mute{color:var(--mute)}
+.kick{color:var(--gold);font-weight:700;font-size:18px;margin-bottom:8px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.big{background:var(--red);color:#fff;font:400 24px/1 Anton,Impact,sans-serif;padding:13px 30px;box-shadow:0 5px 0 #8f1018;text-transform:uppercase}
+.big:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #8f1018}
+.ghost{border:2px solid rgba(243,239,230,.5);padding:8px 18px;font-weight:700}
+.acts{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--p1);padding:16px 18px}
+.chk{display:flex;align-items:center;gap:9px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+/* start */
+#start{display:grid;place-items:center;background:radial-gradient(ellipse at 70% 30%,#2a1a24 0,transparent 55%),var(--bg)}
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center;max-width:1100px;width:100%}
+.hero .sub{font-size:21px;margin:14px 0 20px;max-width:34em}
+.belt{width:100%;max-width:420px;display:block;margin:auto;filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:6px;color:var(--mute)}
+.steps b{color:var(--ink)}
+/* pick */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.tab{padding:6px 16px;border:2px solid var(--line);font-weight:700;font-size:18px}
+.tab small{color:var(--mute);font-weight:500}
+.tab.on{border-color:var(--gold);color:var(--gold)}
+.pickgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:700;font-size:14px}
+td small{display:block;color:var(--mute);font-size:14px}
+.n{text-align:right}
+#rosterBody tr{cursor:pointer}
+#rosterBody tr:hover{background:var(--p2)}
+#rosterBody tr.sel{background:#2a1c22;box-shadow:inset 4px 0 var(--red)}
+#rosterBody tr.champ td:first-child{color:var(--gold);font-weight:700}
+.ov{display:inline-block;min-width:38px;text-align:center;background:var(--ink);color:var(--bg);font:400 17px/1.5 Anton,Impact,sans-serif}
+input[type=text]{font:inherit;font-size:16px;width:100%;padding:10px 12px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);min-height:44px}
+label.f{display:block;font-weight:700;margin:12px 0 6px}
+/* attribute rows */
+.ar{display:grid;grid-template-columns:6.4em minmax(0,1fr) 2.4em;gap:10px;align-items:center;padding:3px 0}
+.ar i,.vs i{position:relative;height:10px;background:rgba(243,239,230,.1);display:block}
+.ar b,.vs b{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.ar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold)}
+.ar em,.vs em{font-style:normal;font-weight:700;text-align:right}
+.ar.up b{background:var(--gold)}.ar.dn b{background:#ff6b6b}
+.vs{display:grid;grid-template-columns:2.2em minmax(0,1fr) 6.2em minmax(0,1fr) 2.2em;gap:8px;align-items:center;padding:3px 0;font-size:16px}
+.vs span{text-align:center;color:var(--mute)}
+.vs i.l b{inset:0 0 0 auto;background:var(--red)}
+.vs i:not(.l) b{background:#6d8bff}
+.vs em.w{color:var(--gold)}.vs em:last-child{text-align:left}
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:20px}
+.vh span{font:400 28px Anton,Impact,sans-serif}
+/* hub */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.top .who{flex:1 1 260px}
+.top h2 small{font-family:"Barlow Condensed";font-size:18px;color:var(--gold)}
+.bigov{font:400 46px/1 Anton,Impact,sans-serif;background:var(--ink);color:var(--bg);padding:6px 12px;text-align:center}
+.bigov small{display:block;font:700 13px "Barlow Condensed";letter-spacing:0}
+.hub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
+.meter{height:12px;background:rgba(243,239,230,.1);margin:6px 0}
+.meter b{display:block;height:100%;background:var(--blue)}
+.meter b.warm{background:var(--gold)}.meter b.hot{background:var(--red)}
+.opp{display:flex;gap:14px;align-items:center;margin:8px 0 12px}
+.sw{width:46px;height:58px;flex:none;border-radius:4px 4px 12px 12px;box-shadow:inset 0 8px 0 rgba(0,0,0,.35)}
+.opp .nk{color:var(--gold);font-weight:700}
+.opp .ov{margin-left:auto;font-size:26px;min-width:52px}
+.weeks{display:flex;gap:5px;margin:12px 0 4px}
+.weeks span{flex:1;height:8px;background:rgba(243,239,230,.14)}
+.weeks .done{background:var(--ink)}.weeks .now{background:var(--gold)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.opt{text-align:left;background:var(--p2);border:2px solid transparent;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:18px}.opt span{color:var(--mute);font-size:15px;line-height:1.25}
+.opt.on{border-color:var(--gold);background:#2a2516}
+.tag{font-style:normal;background:var(--gold);color:var(--bg);font-size:13px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.log{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:4px;font-size:16px}
+.log li{border-left:3px solid var(--line);padding-left:8px}
+.log li:first-child{border-color:var(--gold)}
+.htabs{display:flex;gap:4px;margin-bottom:10px}
+.htabs button{flex:1;padding:4px;font-weight:700;border-bottom:3px solid var(--line);color:var(--mute)}
+.htabs button.on{border-color:var(--red);color:var(--ink)}
+.rank{list-style:none;padding:0;margin:0}
+.rank li{display:grid;grid-template-columns:2em minmax(0,1fr) auto 2.6em;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line)}
+.rank li span{font-weight:700;color:var(--mute)}.rank li:first-child span{color:var(--gold)}
+.rank b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank small{color:var(--mute)}.rank em{font-style:normal;font-weight:700;text-align:right}
+.rank li.me{background:#2a1c22;box-shadow:inset 4px 0 var(--red)}.rank li.op{background:#1d2440;box-shadow:inset 4px 0 #6d8bff}
+.news,.hist{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:16px}
+.hist li{display:flex;gap:10px;align-items:center}
+.hist span{font:400 20px/1 Anton,Impact,sans-serif;width:34px;height:34px;display:grid;place-items:center;flex:none}
+.hist .V{background:var(--gold);color:var(--bg)}.hist .D{background:var(--red)}.hist .E{background:var(--p2)}
+.hist small{display:block;color:var(--mute)}
+#beltMark{width:120px}
+/* pre */
+.pregrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+#scout p{font-size:18px}
+/* fight */
+#fight{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;max-width:1400px;margin:0 auto}
+.fhud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px}
+.fs b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs.r{text-align:right}
+.bar{height:16px;background:#2a2f3d;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--gold);transition:width .3s}
+.bar.s{height:6px;margin-top:3px}.bar.s i{background:var(--blue)}
+.fs.r .bar i{inset:0 0 0 auto}
+.clock{text-align:center;border:2px solid var(--gold);padding:2px 12px;min-width:92px}
+.clock b{display:block;font:400 28px/1.1 Anton,Impact,sans-serif}
+.clock span{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#0b0e16}
+#stage canvas{display:block}
+#fStats{color:var(--mute);font-size:15px;margin:6px 0}
+.fctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#speeds button{padding:4px 14px;border:2px solid var(--line);font-weight:700}
+#speeds button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.feedbox{background:var(--p1);padding:10px 12px;display:flex;flex-direction:column;max-height:calc(100vh - 40px);min-height:240px}
+#feed{list-style:none;margin:0;padding:0;overflow:auto;flex:1;display:grid;gap:5px;align-content:start;font-size:16px}
+#feed li{padding:3px 0 3px 8px;border-left:3px solid transparent}
+#feed li time{color:var(--mute);font-size:13px;margin-right:6px;white-space:nowrap}
+#feed li.hl{font-weight:700;border-color:#6d8bff}
+#feed li.mine{border-color:var(--red)}
+#corner{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(11,14,22,.82);padding:16px;overflow:auto}
+#corner .panel{width:min(720px,100%)}
+#cTip{font-size:19px}
+/* result */
+#res .wrap{max-width:760px}
+#rTitle{font-size:clamp(56px,12vw,110px);margin:6px 0}
+#rTitle.win{color:var(--gold)}#rTitle.loss{color:#ff5a5f}
+#rHow{font-size:21px;font-weight:700}
+#rStats th{text-align:center;color:var(--mute)}
+#rStats td{font-size:19px}
+#rStats td:last-child{text-align:left}
+#rBelt{width:min(300px,70%);display:block;margin:10px 0}
+@media (max-width:1050px){.hub{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hub .camp{grid-column:1/-1;order:-1}}
+@media (max-width:760px){.hero,.pickgrid,.hub,.pregrid,.fgrid{grid-template-columns:minmax(0,1fr)}.hero .belt{max-width:240px}.feedbox{max-height:46vh}}
+@media (orientation:landscape) and (max-height:520px){.fgrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#stage{max-height:58vh;width:auto;margin:0 auto}.feedbox{max-height:calc(100vh - 30px)}h1{font-size:64px}.hero .belt{max-width:220px}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}.big:active:not(:disabled){transform:none}}
+
+.small{font-size:15px}.warn{color:#ff6b6b;font-weight:700}.lbl{font-weight:700;margin:12px 0 4px}
+.opt[aria-pressed=true]{border-color:var(--gold);background:#2a2516}
+.tab[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.htabs button[aria-pressed=true]{border-color:var(--red);color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:4px 18px;border:2px solid var(--line);font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.offer{background:var(--p2);padding:14px;margin:10px 0}.offer.tt{box-shadow:inset 0 0 0 2px var(--gold)}
+.offer .who{display:flex;gap:12px;align-items:center;margin-bottom:8px}.offer h2{font-size:28px}.offer .nk{color:var(--gold);font-weight:700;margin:0}
+.spon{display:block;width:100%;margin:6px 0 10px;border-color:var(--gold);color:var(--gold)}
+.more{margin-top:16px}.more summary{cursor:pointer;color:var(--gold);font-weight:700;min-height:44px;display:flex;align-items:center}
+.money{text-align:right}.money small{display:block;color:var(--mute);font-weight:700}.money b{font:400 30px/1 Anton,Impact,sans-serif;color:var(--gold)}
+.meter b.wear{background:#c07cff}
+.fin{display:grid;grid-template-columns:auto auto;gap:6px 14px;margin:0 0 10px}.fin dt{color:var(--mute)}.fin dd{margin:0;text-align:right;font-weight:700}
+.notes{margin:10px 0 0;padding-left:18px;display:grid;gap:4px}
+.ar i b.rg{position:absolute;inset:0 auto 0 0;background:rgba(243,239,230,.55)}
+.ar i.unk{background:repeating-linear-gradient(90deg,rgba(243,239,230,.1) 0 6px,transparent 6px 10px)}
+.ar em{white-space:nowrap}
+.create{max-width:820px}.fgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:8px 0 12px}
+select{font:inherit;font-size:16px;width:100%;padding:10px 12px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);min-height:44px;margin-top:4px}
+label.f input{margin-top:4px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+.nums div{background:var(--p1);padding:12px}.nums b{display:block;font:400 30px/1.1 Anton,Impact,sans-serif}.nums span{color:var(--mute);font-size:15px}
+.ar{grid-template-columns:6.4em minmax(0,1fr) 3.6em}
+@media (max-width:760px){.fgrid2,.nums{grid-template-columns:minmax(0,1fr)}.money{text-align:left}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="beltS" viewBox="0 0 320 110"><rect x="0" y="34" width="320" height="42" rx="8" fill="#16161c"/><rect x="0" y="40" width="320" height="4" fill="#e1252f"/><rect x="0" y="66" width="320" height="4" fill="#e1252f"/><rect x="40" y="26" width="46" height="58" rx="8" fill="#d9a521"/><rect x="234" y="26" width="46" height="58" rx="8" fill="#d9a521"/><ellipse cx="160" cy="55" rx="72" ry="52" fill="#ffc531"/><ellipse cx="160" cy="55" rx="58" ry="40" fill="#e9ae1c"/><path d="M160 26l9 19 21 2-16 14 5 21-19-11-19 11 5-21-16-14 21-2z" fill="#fff2c2"/></symbol></svg>
+
+<section id="start" class="scr">
+  <div class="hero">
+    <div>
+      <p class="kick">MMA Manager · temporada 2027</p>
+      <h1>GOLPE<br><span>FINAL</span></h1>
+      <p class="sub">Lleva la carrera de un luchador año a año: acepta peleas, paga su campamento, decide qué entrena y cuándo descansa, estudia al rival y mira cómo se decide todo en la jaula.</p>
+      <div class="acts"><button id="contBtn" class="big" hidden>Continuar carrera</button><button id="newBtn" class="ghost">Nueva carrera</button></div>
+      <p class="mute" id="startNote" style="margin-top:10px"></p>
+      <label class="chk"><input type="checkbox" id="reduceFx"> Menos temblor en las peleas</label>
+    </div>
+    <svg class="belt" viewBox="0 0 320 110" role="img" aria-label="Cinturón de campeón"><use href="#beltS"/></svg>
+  </div>
+</section>
+
+<section id="new" class="scr" hidden>
+  <div class="wrap">
+    <div class="acts" style="justify-content:space-between"><h2>Nueva carrera</h2><button id="newBack" class="ghost">Volver</button></div>
+    <p class="warn" id="overwrite" hidden>Empezar una carrera nueva borra la que tienes guardada.</p>
+    <div class="tabs" id="newTabs"><button class="tab" data-t="create">Crear mi luchador</button><button class="tab" data-t="pick">Elegir uno existente</button></div>
+    <form id="createBox" class="panel create" novalidate>
+      <p class="mute">Empiezas con 25 años, récord 0-0, sin ranking y 20.000 € ahorrados. Nadie te conoce todavía.</p>
+      <div class="fgrid2">
+        <label class="f">Nombre<input type="text" id="cName" maxlength="30" autocomplete="off" required></label>
+        <label class="f">Apodo (opcional)<input type="text" id="cNick" maxlength="24" autocomplete="off"></label>
+        <label class="f">País<select id="cCountry"></select></label>
+        <label class="f">Estilo<select id="cStyle"></select></label>
+        <label class="f">División<select id="cDiv"></select></label>
+        <p class="mute" id="cStyleTxt" style="align-self:end"></p>
+      </div>
+      <p class="warn" id="cErr"></p>
+      <button class="big" type="submit">Empezar carrera</button>
+    </form>
+    <div id="pickBox" hidden>
+      <div class="tabs" id="divTabs"></div>
+      <div class="pickgrid">
+        <div class="panel scroll"><table><thead><tr><th>Rk</th><th>Luchador</th><th>Estilo</th><th class="n">Edad</th><th class="n">Récord</th><th class="n">Media</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
+        <div class="panel">
+          <h3 id="pickName"></h3>
+          <p class="mute" id="pickInfo"></p>
+          <div id="pickAttrs"></div>
+          <p class="mute small" id="pickAge"></p>
+          <p class="mute small">La raya dorada marca hasta dónde puede llegar entrenando.</p>
+          <p id="pickChamp" class="mute">Es el campeón: elige a otro y ve a por su cinturón.</p>
+          <button id="chooseBtn" class="big">Llevar a este luchador</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="hub" class="scr" hidden>
+  <div class="wrap">
+    <div class="top">
+      <div class="bigov"><span id="hOvr"></span><small>media</small></div>
+      <div class="who"><p class="kick" id="hDate" style="margin:0"></p><h2 id="hName"></h2><p class="mute" id="hInfo" style="margin:4px 0 0"></p></div>
+      <div class="money"><small>Dinero</small><b id="hMoney"></b></div>
+      <svg id="beltMark" viewBox="0 0 320 110" role="img" aria-label="Campeón" hidden><use href="#beltS"/></svg>
+      <button id="homeBtn" class="ghost">Inicio</button>
+    </div>
+    <div class="hub">
+      <div class="panel">
+        <h3>Tu luchador</h3>
+        <div id="hAttrs"></div>
+        <p class="mute small" id="hAge"></p>
+        <p id="hWeight"></p>
+        <div class="meter"><b id="fatBar"></b></div><p class="small" id="fatTxt"></p>
+        <div class="meter"><b id="wearBar" class="wear"></b></div><p class="small" id="wearTxt"></p>
+      </div>
+      <div class="panel camp" id="phase"></div>
+      <div class="panel">
+        <div class="htabs" id="hubTabs"><button data-t="rank">Ranking</button><button data-t="news">Noticias</button><button data-t="hist">Historial</button><button data-t="fin">Dinero</button></div>
+        <div id="tabBody"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pre" class="scr" hidden>
+  <div class="wrap">
+    <h2 id="preTitle"></h2>
+    <div class="pregrid">
+      <div class="panel"><h3>Pesaje</h3><div class="scroll" id="weighBox"></div><h3 style="margin-top:14px">Informe del rival</h3><div id="preScout"></div></div>
+      <div class="panel">
+        <h3>Plan de pelea</h3>
+        <p id="preState"></p>
+        <div class="opts" id="prePlans"></div>
+        <button id="startFight" class="big">Empezar la pelea</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fight" class="scr" hidden>
+  <div class="fgrid">
+    <div>
+      <div class="fhud">
+        <div class="fs"><b id="fA"></b><div class="bar"><i id="hpA"></i></div><div class="bar s"><i id="stA"></i></div></div>
+        <div class="clock"><b id="fClock">5:00</b><span id="fRound"></span></div>
+        <div class="fs r"><b id="fB"></b><div class="bar"><i id="hpB"></i></div><div class="bar s"><i id="stB"></i></div></div>
+      </div>
+      <div id="stage"></div>
+      <p id="fStats"></p>
+      <div class="fctl"><span class="mute">Velocidad</span><div id="speeds" class="fctl"><button data-s="1" aria-pressed="true">x1</button><button data-s="2" aria-pressed="false">x2</button><button data-s="4" aria-pressed="false">x4</button></div><button id="skipBtn" class="ghost">Ver resultado</button></div>
+    </div>
+    <div class="feedbox"><h3>Narración</h3><ul id="feed" aria-live="polite"></ul></div>
+  </div>
+  <div id="corner" hidden>
+    <div class="panel">
+      <h2 id="cTitle"></h2>
+      <p id="cScore" style="color:var(--gold);font-weight:700;margin-top:8px"></p>
+      <p id="cTip" class="mute"></p>
+      <h3 style="margin-top:12px">¿Cambias el plan?</h3>
+      <div class="opts" id="cPlans"></div>
+      <button id="cGo" class="big">Siguiente round</button>
+    </div>
+  </div>
+</section>
+
+<section id="res" class="scr" hidden>
+  <div class="wrap">
+    <svg id="rBelt" viewBox="0 0 320 110" role="img" aria-label="Cinturón" hidden><use href="#beltS"/></svg>
+    <h1 id="rTitle"></h1>
+    <p id="rHow"></p><p class="mute" id="rCards"></p>
+    <div class="panel scroll" style="margin:14px 0"><table id="rStats"></table></div>
+    <p id="rMoney"></p>
+    <button id="rNext" class="big">Continuar</button>
+  </div>
+</section>
+
+<section id="retired" class="scr" hidden>
+  <div class="wrap">
+    <p class="kick">Fin de la carrera</p>
+    <h1 id="retName"></h1>
+    <p id="retWhy" class="sub"></p>
+    <div class="nums" id="retSum"></div>
+    <button id="retNew" class="big">Empezar otra carrera</button>
+  </div>
+</section>
+
+<script src="phaser.min.js"></script>
+<script src="sim.js"></script>
+<script src="career.js"></script>
+<script src="view.js"></script>
+
+<script src="app.js"></script>
+</body>
+</html>
