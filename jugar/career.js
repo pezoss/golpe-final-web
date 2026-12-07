@@ -162,19 +162,20 @@ function fillList(st, o, d) {
 function newWorld() {
   const st = {v: 3, date: 0, f: {}, div: {}, seq: 0, names: {}, news: [], hist: [], me: null, money: 0, phase: 'offer', offers: [],
     camp: null, fat: 15, inj: 0, recoverUntil: 0, streak: 0, defenses: 0, titles: 0, champTier: -1, bestTier: 0, earned: 0, declined: 0,
-    sel: 'boxeo', inten: 'normal', agent: 'local', assets: [], replays: [], seenReplay: 0, mode: 'fighter', contract: null};
+    sel: 'boxeo', inten: 'normal', agent: 'local', assets: [], replays: [], seenReplay: 0, contract: null};
   for (const o of ORGS) for (const d of DIVS) fillList(st, o, d);
   return st;
 }
 /* old saves (one single league) become Olimpo FC, and the other three promotions are created around it */
 function migrate(st) {
+  if (st && st.v === 3 && st.mode === 'coach') { if (!st.me || !st.f[st.me]) return null; st.f[st.me].me = true; delete st.mode; delete st.coach; delete st.reports; if (st.phase === 'coachpick' || st.phase === 'coachend') st.phase = 'retired'; }
   if (!st || st.v === 3) return st;
   if (st.v !== 2) return null;
   const old = st.div; st.div = {};
   for (const d of DIVS) st.div[LK('olimpo', d.id)] = old[d.id] || [];
   for (const f of Object.values(st.f)) { f.org = 'olimpo'; if (!f.cm) body(f); }
   for (const o of ORGS) if (o.id !== 'olimpo') for (const d of DIVS) fillList(st, o, d);
-  Object.assign(st, {v: 3, champTier: st.titles > 0 ? 3 : -1, bestTier: 3, agent: 'local', assets: [], replays: [], seenReplay: 0, mode: 'fighter', contract: null});
+  Object.assign(st, {v: 3, champTier: st.titles > 0 ? 3 : -1, bestTier: 3, agent: 'local', assets: [], replays: [], seenReplay: 0, contract: null});
   return st;
 }
 /* the player's own new fighter: 25 years old, 0-0, in the local circuit */
@@ -206,7 +207,7 @@ const listOf = (st, f) => st.div[LK(f.org, f.div)];
 const idxOf = (st, id) => listOf(st, st.f[id]).indexOf(id);
 const rankLbl = (i, org) => i === 0 ? 'Campeón' : i <= ORG[org || 'olimpo'].ranked ? '#' + i : 'Sin ranking';
 const ageMe = st => ageOf(me(st), st.date);
-const halted = st => st.phase === 'retired' || st.phase === 'coachpick' || st.phase === 'coachend';
+const halted = st => st.phase === 'retired';
 const topN = org => Math.min(5, Math.ceil(ORG[org].ranked / 3));
 function news(st, s) { st.news.unshift(`${dateLbl(st.date)}: ${s}`); st.news.length = Math.min(st.news.length, 50); }
 function aiPlan(o, m) {
@@ -348,8 +349,7 @@ function yearly(st) {
   if (m.wear >= 100 || age >= 41) p = 1;
   if (p > 0 && R() < p) {
     const why = m.wear >= 70 ? `Los médicos obligan a ${m.name} a retirarse por el desgaste acumulado (${Math.round(m.wear)}/100).` : `Con ${age} años, el cuerpo de ${m.name} dice basta.`;
-    if (st.mode === 'coach') { news(st, why); traineeGone(st, true); }
-    else { st.phase = 'retired'; st.retireWhy = why; }
+    st.phase = 'retired'; st.retireWhy = why;
   }
   else if (p > .08) news(st, `Los médicos avisan: con ${age} años y un desgaste de ${Math.round(m.wear)}/100, el final de la carrera de ${m.name} se acerca.`);
 }
@@ -358,7 +358,6 @@ function advance(st, weeks) {
     st.date++; aiWeek(st);
     if (st.date % 4 === 0) monthly(st);
     if (st.date % 52 === 0) yearly(st);
-    if (st.mode === 'coach' && st.coach && st.date >= st.coach.until && !halted(st)) endCoaching(st, 'Se cumplen tus diez años como entrenador.');
   }
 }
 
@@ -404,7 +403,7 @@ function setAgent(st, id) {
 /* after a win a bigger promotion may call: the better the record and the representative, the likelier */
 function promoChance(st) {
   const m = me(st), o = ORG[m.org]; if (o.tier >= 3) return 0;
-  const i = idxOf(st, m.id), nx = ORGS[o.tier + 1], q = AGENTS[st.agent].q + (st.mode === 'coach' ? Math.min(2, (st.coach.rep || 0) / 4) : 0);
+  const i = idxOf(st, m.id), nx = ORGS[o.tier + 1], q = AGENTS[st.agent].q;
   const p = .02 + .05 * Math.min(st.streak, 4) + (i === 0 ? .35 : i <= 3 ? .14 : i <= o.ranked ? .04 : 0) + q * .05 + (ovr(m) - nx.bot) / 34;
   return clamp(p, 0, .85);
 }
@@ -479,9 +478,9 @@ function trainBlock(st, key, inten) {
   const gym = GYMS.find(g => g.id === s.gym).mult, n = c.done + 1;
   let line, gains = {};
   if (st.inj > 0 && key !== 'descanso' && key !== 'estudio') { key = 'descanso'; }
-  const D2 = DISC[key], spec = st.mode === 'coach' && st.coach && st.coach.spec;
+  const D2 = DISC[key];
   for (const [k, w] of Object.entries(D2.gain)) {
-    const coach = (s.coaches.includes(key) ? 1.3 : 1) * (spec === key ? 1.2 : 1);
+    const coach = s.coaches.includes(key) ? 1.3 : 1;
     const room = clamp((m.pot - m.attr[k]) / 12, .03, 1);
     const g = 5.4 * w * gym * coach * growF(age, m.div) * room * I.g * (st.fat > 70 ? .6 : 1);
     const before = m.attr[k]; m.attr[k] = r1(Math.min(99, m.attr[k] + g)); if (m.attr[k] > before) gains[k] = r1(m.attr[k] - before);
@@ -559,12 +558,12 @@ function finishFight(st, ft) {
     w.last.unshift({res: 'V', m: r.method, opp: l.name}); l.last.unshift({res: 'D', m: r.method, opp: w.name}); applyRank(L, w.id, l.id, r.method);
     // a finish, or a long streak, earns an extra step up
     const k = L.indexOf(m.id); if (win && k > 1 && (r.method !== 'DEC' || st.streak >= 2)) { [L[k - 1], L[k]] = [L[k], L[k - 1]]; } }
-  const ag = AGENTS[st.agent] || AGENTS.local, coach = st.mode === 'coach';
+  const ag = AGENTS[st.agent] || AGENTS.local;
   const pay = Math.round((c.show + (win ? c.win : 0)) * (1 + ag.bonus));
   let bonus = 0, fine = 0;
   if (win && r.method !== 'DEC' && R() < .45) bonus = Math.max(o.min, Math.round(50000 * o.purse / 500) * 500);
   if (c.wi.me.miss) { fine = Math.round(c.show * .2); }
-  const gross = pay + bonus - fine, cut = coach ? .30 : 1 - ag.cut, net = Math.round(gross * cut);
+  const gross = pay + bonus - fine, cut = 1 - ag.cut, net = Math.round(gross * cut);
   st.money += net; st.earned += net;
   const hp = ft.f[0].hp, age = ageMe(st);
   // experience: every fight teaches something
@@ -574,7 +573,6 @@ function finishFight(st, ft) {
   st.streak = win ? st.streak + 1 : 0;
   if (title && win) { if (wasChamp) st.defenses++; else { st.titles++; st.defenses = 0; } st.champTier = Math.max(st.champTier, o.tier); }
   if (title && !win && wasChamp) st.defenses = 0;
-  if (coach) { const k = st.coach; if (win) { k.w++; k.rep += title ? 3 : .5; if (title && !wasChamp) k.titles++; } else if (!draw) { k.l++; k.rep = Math.max(0, k.rep - .2); } }
   const how = draw ? 'Empate' : r.method === 'DEC' ? r.kind : `${r.method === 'KO' ? 'KO/TKO' : 'Sumisión'}, R${r.round} ${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;
   st.hist.unshift({date: st.date, oppId: op.id, opp: op.name, res: draw ? 'E' : win ? 'V' : 'D', how, title, net, org: m.org});
   news(st, title && win ? (wasChamp ? `${m.name} defiende el cinturón de ${o.name} ante ${op.name}.` : `¡${m.name} es el nuevo campeón del ${DIV[m.div].name.toLowerCase()} de ${o.name}!`) :
@@ -593,7 +591,7 @@ function finishFight(st, ft) {
     cutFrom = o.name; moveOrg(st, m, ORGS[o.tier - 1].id); st.contract = null;
     news(st, `${o.name} no renueva a ${m.name} tras tres derrotas seguidas. Vuelve a ${ORG[m.org].name}.`);
   }
-  return {net, pay, bonus, fine, rec, exp, gross, cut: coach ? .30 : ag.cut, coach, contract, cutFrom};
+  return {net, pay, bonus, fine, rec, exp, gross, cut: ag.cut, contract, cutFrom};
 }
 function finishRecovery(st) { advance(st, Math.max(0, st.recoverUntil - st.date) + ri(2, 5)); if (!halted(st)) genOffers(st); }
 function changeDivision(st, dir) {
@@ -609,59 +607,10 @@ function changeDivision(st, dir) {
 }
 function retire(st, why) { st.phase = 'retired'; st.retireWhy = why || 'Decides colgar los guantes.'; }
 
-/* ---------- after the gloves: ten years as a coach ---------- */
-const BEST_DISC = {box:'boxeo', pat:'muay', luc:'lucha', sue:'bjj', car:'fisico', pot:'fisico', def:'muay', men:'fisico'};
-function coachGrade(st) { return st.champTier >= 2 ? 2 : st.champTier >= 0 || st.bestTier >= 2 ? 1 : 0; }
-function startCoaching(st) {
-  const m = me(st), grade = coachGrade(st);
-  const best = ATTR.map(([k]) => [k, m.attr[k]]).filter(([k]) => k !== 'men').sort((a, b) => b[1] - a[1])[0][0];
-  st.coach = {from: st.date, until: st.date + 520, rep: [0, 4, 8][grade], grade, w: 0, l: 0, titles: 0, n: 0, spec: BEST_DISC[best],
-    legacy: {name: m.name, rec: `${m.w}-${m.l}${m.d ? '-' + m.d : ''}`, titles: st.titles, champTier: st.champTier, bestTier: st.bestTier, earned: st.earned}};
-  const L = listOf(st, m); L.splice(L.indexOf(m.id), 1); delete st.f[m.id];
-  st.mode = 'coach'; st.me = null; st.camp = null; st.offers = []; st.contract = null;
-  news(st, `${st.coach.legacy.name} empieza su etapa como entrenador.`);
-  st.reports = genReports(st); st.phase = 'coachpick';
-}
-/* prospects the coach can sign: a weak past (or a weak reputation) only brings one weak prospect */
-function genReports(st) {
-  const k = st.coach, g = k.rep >= 8 ? 2 : k.rep >= 4 ? 1 : 0, n = g === 0 && k.n === 0 ? 1 : 3, out = [];
-  for (let i = 0; i < n; i++) {
-    const org = g === 2 ? pick(['jaula', 'dominio']) : g === 1 ? pick(['circuito', 'jaula']) : 'circuito', d = pick(DIVS).id;
-    const level = g === 2 ? 57 + R() * 6 : g === 1 ? 52 + R() * 5 : 47 + R() * 4, age = ri(20, 23);
-    const f = genFighter(st, org, d, level, age);
-    f.pot = Math.round(g === 2 ? 84 + R() * 9 : g === 1 ? 74 + R() * 10 : 62 + R() * 9);
-    f.w = ri(1, 4 + g * 2); f.l = ri(0, 2); f.ko = Math.round(f.w * .4); f.sub = Math.round(f.w * .15); f.wear = r1(R() * 6);
-    st.f[f.id] = f; const L = st.div[LK(org, d)]; L.push(f.id); out.push(f.id);
-  }
-  return out;
-}
-function takeTrainee(st, id) {
-  const f = st.f[id]; if (!f) return false;
-  f.me = true; f.fightAt = 1e9; f.booked = false; st.me = id; st.coach.n++;
-  Object.assign(st, {hist: [], streak: 0, defenses: 0, titles: 0, fat: 15, inj: 0, camp: null, contract: null, reports: null, agent: 'local'});
-  st.bestTier = ORG[f.org].tier; st.champTier = -1;
-  news(st, `Empiezas a entrenar a ${f.name} (${f.w}-${f.l}) en ${ORG[f.org].name}.`);
-  genOffers(st); return true;
-}
-/* the trainee leaves: released back to the world, or retired for good */
-function traineeGone(st, retired) {
-  const m = me(st); if (!m) return;
-  if (st.camp) { const op = st.f[st.camp.opp]; if (op) op.booked = false; }
-  if (retired) { const L = listOf(st, m); L.splice(L.indexOf(m.id), 1); delete st.f[m.id]; }
-  else { m.me = false; m.fightAt = st.date + ri(4, 10); }
-  st.me = null; st.camp = null; st.offers = []; st.contract = null;
-  st.reports = genReports(st); st.phase = 'coachpick';
-}
-function releaseTrainee(st) { const m = me(st); if (m) news(st, `Dejas de entrenar a ${m.name}.`); traineeGone(st, false); }
-function endCoaching(st, why) {
-  const m = me(st); if (m) { m.me = false; m.fightAt = st.date + ri(4, 10); if (st.camp) { const op = st.f[st.camp.opp]; if (op) op.booked = false; } }
-  st.me = null; st.camp = null; st.phase = 'coachend'; st.retireWhy = why || 'Decides dejar los entrenamientos.';
-}
-
 G.CAREER = {DIVS, DIV, ORGS, ORG, LK, COUNTRIES, NICKS, GYMS, DISC, STAFF, INTENS, LIVING, AGENTS, PROPS, CARS,
   newWorld, migrate, createFighter, pickFighter, me, listOf, idxOf, rankLbl, ageOf, ageMe, dateLbl, yearOf, halted, heightRange, cmLbl, topN,
   genOffers, canDecline, declineOffers, waitOffers, acceptOffer, campCost, startCamp, trainBlock, weighIn, scoutInfo, fightOpts, finishFight, finishRecovery,
   changeDivision, retire, aiPlan, sizeAdj, growF, purseFor, advance, agentOk, setAgent, promoChance, acceptContract, declineContract,
-  buyAsset, sellAsset, assetInfo, assetsValue, startCoaching, genReports, takeTrainee, releaseTrainee, endCoaching, coachGrade};
+  buyAsset, sellAsset, assetInfo, assetsValue};
 if (typeof module !== 'undefined') module.exports = G.CAREER;
 })(typeof window !== 'undefined' ? window : globalThis);

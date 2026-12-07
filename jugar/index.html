@@ -196,10 +196,7 @@ label.f input{margin-top:4px}
 .assets li div{flex:1}.assets small{display:block;color:var(--mute)}
 .assets button{border:2px solid var(--line);padding:4px 12px;font-weight:700;min-height:40px}
 .assets button.buy{border-color:var(--gold);color:var(--gold)}
-.reps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
-.reps .panel h3{font-size:26px;margin-bottom:4px}
-.reps .big{width:100%;margin-top:10px}
-#coachsel .sub{font-size:19px;margin-top:8px;max-width:46em}
+
 @media (max-width:760px){.fgrid2,.nums{grid-template-columns:minmax(0,1fr)}.money{text-align:left}}
 </style>
 </head>
@@ -347,30 +344,15 @@ label.f input{margin-top:4px}
     <h1 id="retName"></h1>
     <p id="retWhy" class="sub"></p>
     <div class="nums" id="retSum"></div>
-    <div id="retCoachBox" class="panel" style="margin-bottom:16px" hidden>
-      <h3>¿Y ahora? Diez años como entrenador</h3>
-      <p id="retCoachTxt"></p>
-      <button id="retCoach" class="big">Ser entrenador</button>
-    </div>
-    <button id="retNew" class="ghost">Empezar otra carrera</button>
+    <button id="retNew" class="big">Empezar otra carrera</button>
   </div>
 </section>
 
-<section id="coachsel" class="scr" hidden>
-  <div class="wrap">
-    <p class="kick" id="csKick"></p>
-    <h2 id="csTitle"></h2>
-    <p class="sub" id="csTxt"></p>
-    <div class="reps" id="csReps"></div>
-    <div class="acts" style="margin-top:16px"><button id="csHome" class="ghost">Inicio</button><button id="csEnd" class="ghost">Retirarme como entrenador</button></div>
-  </div>
-</section>
 
 <script src="phaser.min.js"></script>
 <script src="sim.js"></script>
 <script src="career.js"></script>
 <script src="view.js"></script>
-
 <script src="app.js"></script>
 </body>
 </html>

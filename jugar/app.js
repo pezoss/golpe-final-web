@@ -12,10 +12,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2
 const rec = f => `${f.w}-${f.l}${f.d ? '-' + f.d : ''}`;
 const KEY = 'golpefinal-manager.v2';
 let st = null;
-try { st = C.migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); if (st && !(st.me ? st.f[st.me] : st.mode === 'coach' || st.phase === 'retired')) st = null; } catch (e) { st = null; }
+try { st = C.migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); if (st && !(st.me && st.f[st.me])) st = null; } catch (e) { st = null; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const M = () => st.f[st.me];
-const coachMode = () => st && st.mode === 'coach';
 
 /* ---------- looks ---------- */
 const SKINS = [0xf1c9a5,0xe2b48f,0xc68a5c,0xa8714a,0x8a5a36,0x6b4428];
@@ -29,7 +28,7 @@ function look(f) {
 const bodyLbl = f => `${C.cmLbl(f.cm)} · ${f.reach} cm de envergadura`;
 
 /* ---------- screens ---------- */
-const SCR = ['start', 'new', 'hub', 'pre', 'fight', 'res', 'retired', 'coachsel'];
+const SCR = ['start', 'new', 'hub', 'pre', 'fight', 'res', 'retired'];
 function show(id) { SCR.forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); }
 
 function attrRows(f, potMark) {
@@ -43,10 +42,10 @@ function ageNote(f, date) {
 
 /* ---------- start ---------- */
 function renderStart() {
-  const live = st && !C.halted(st) || (st && st.phase === 'coachpick');
+  const live = st && !C.halted(st);
   $('contBtn').hidden = !live;
-  $('startNote').textContent = !live ? '' : st.phase === 'coachpick' ? `Carrera de entrenador guardada: eligiendo luchador, ${C.dateLbl(st.date)}.` :
-    `${coachMode() ? 'Entrenando a ' : 'Carrera guardada: '}${M().name}, ${C.rankLbl(C.idxOf(st, st.me), M().org).toLowerCase()} del ${DIV[M().div].name.toLowerCase()} de ${ORG[M().org].name}, ${C.dateLbl(st.date)}.`;
+  $('startNote').textContent = !live ? '' :
+    `Carrera guardada: ${M().name}, ${C.rankLbl(C.idxOf(st, st.me), M().org).toLowerCase()} del ${DIV[M().div].name.toLowerCase()} de ${ORG[M().org].name}, ${C.dateLbl(st.date)}.`;
   show('start');
 }
 $('contBtn').onclick = () => renderHub();
@@ -58,7 +57,7 @@ function renderNew() {
   document.querySelectorAll('#newTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === newTab));
   $('createBox').hidden = newTab !== 'create'; $('pickBox').hidden = newTab !== 'pick';
   if (newTab === 'pick') renderPick();
-  $('overwrite').hidden = !st || C.halted(st) && st.phase !== 'coachpick';
+  $('overwrite').hidden = !st || C.halted(st);
 }
 $('newTabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; newTab = b.dataset.t; renderNew(); };
 $('cCountry').innerHTML = C.COUNTRIES.map(c => `<option>${c}</option>`).join('');
@@ -113,16 +112,14 @@ $('newBack').onclick = renderStart;
 /* ---------- hub ---------- */
 let hubTab = 'rank', setup = null;
 function renderHub() {
-  if (st.phase === 'retired' || st.phase === 'coachend') return renderRetired();
-  if (st.phase === 'coachpick') return renderCoachSel();
+  if (st.phase === 'retired') return renderRetired();
   const m = M(), i = C.idxOf(st, m.id), age = C.ageMe(st), d = DIV[m.div], o = ORG[m.org];
-  $('hDate').textContent = C.dateLbl(st.date) + (coachMode() ? ` · entrenador, año ${Math.min(10, Math.floor((st.date - st.coach.from) / 52) + 1)} de 10` : '');
+  $('hDate').textContent = C.dateLbl(st.date);
   $('hName').textContent = m.name + (m.nick ? ` "${m.nick}"` : '');
   $('hInfo').innerHTML = `${C.rankLbl(i, m.org)} · <span class="org">${o.name}</span> (nivel ${o.lvl.toLowerCase()}) · ${d.name} · ${rec(m)} · ${age} años · ${m.style}`;
   $('hMoney').textContent = eur(st.money);
   const av = C.assetsValue(st); $('hAssets').textContent = av ? `+ ${eur(av)} en bienes` : '';
   $('hOvr').textContent = ovr(m);
-  $('hWho').textContent = coachMode() ? 'Tu luchador (lo entrenas tú)' : 'Tu luchador';
   $('hAttrs').innerHTML = attrRows(m, true);
   $('hBody').textContent = bodyLbl(m);
   $('hAge').textContent = ageNote(m);
@@ -165,7 +162,7 @@ function renderTab() {
   else if (hubTab === 'fin') {
     const ag = AGENTS[st.agent], canSwap = st.phase === 'offer';
     el.innerHTML = `<dl class="fin"><dt>Dinero</dt><dd>${eur(st.money)}</dd><dt>Bienes</dt><dd>${eur(C.assetsValue(st))}</dd><dt>Ganado en peleas</dt><dd>${eur(st.earned)}</dd><dt>Gastos de vida</dt><dd>${eur(C.LIVING)} al mes</dd>
-      ${coachMode() ? '<dt>Como entrenador</dt><dd>30 % de sus bolsas</dd>' : `<dt>Representante</dt><dd>${ag.name}: ${Math.round(ag.cut * 100)} %</dd>`}</dl>
+      <dt>Representante</dt><dd>${ag.name}: ${Math.round(ag.cut * 100)} %</dd></dl>
       <p class="lbl">Representante</p><p class="mute small">Se lleva una parte de cada bolsa, pero negocia mejores bolsas y consigue que te llamen las organizaciones grandes. ${canSwap ? '' : 'Solo puedes cambiar entre pelea y pelea (cuando estés buscando rival).'}</p>
       <div class="opts">${Object.entries(AGENTS).map(([k, a]) => { const ok = C.agentOk(st, k);
         return `<button class="opt" data-agent="${k}" aria-pressed="${st.agent === k}" ${!canSwap || !ok ? 'disabled' : ''}><b>${a.name} · ${Math.round(a.cut * 100)} %</b><span>${a.desc}${!ok ? ` Necesitas ${a.req}.` : ''}</span></button>`; }).join('')}</div>
@@ -192,7 +189,7 @@ $('homeBtn').onclick = renderStart;
 
 function oppLine(f) { const i = C.idxOf(st, f.id); return `${C.rankLbl(i, f.org)} · ${f.style} · ${f.country} · ${C.ageOf(f, st.date)} años · ${rec(f)} (${f.ko} KO, ${f.sub} sum.)`; }
 function renderPhase() {
-  const el = $('phase'), m = M(), ph = st.phase, coach = coachMode();
+  const el = $('phase'), m = M(), ph = st.phase;
   if (ph === 'offer') {
     const can = C.canDecline(st), mi = C.idxOf(st, m.id), di = DIVS.findIndex(d => d.id === m.div), o = ORG[m.org];
     const ct = st.contract && ORG[st.contract.org];
@@ -207,10 +204,10 @@ function renderPhase() {
           <p>Bolsa: <b>${eur(of.show)}</b> + <b>${eur(of.win)}</b> si gana · Pelea en ${C.dateLbl(st.date + of.weeks)} (${of.weeks} semanas de campamento)</p>
           <button class="big" data-act="accept" data-k="${k}">Aceptar</button></article>`; }).join('')}
       ${st.offers.length ? (can ? '<button class="ghost" data-act="decline">Rechazar y esperar otras ofertas</button>' : `<p class="mute small">Hasta que entre en el top ${C.topN(m.org)} no puede elegir rival: pelea contra quien ponga la organización.</p>`) : ''}
-      <details class="more"><summary>${coach ? 'Cambiar de división, de luchador o retirarte' : 'Cambiar de división o retirarse'}</summary>
+      <details class="more"><summary>Cambiar de división o retirarse</summary>
         <p class="small mute">Subir: los rivales serán más grandes (menos pegada, lucha y mandíbula en comparación). Bajar: el corte de peso será muy duro hasta que el cuerpo se adapte. ${mi <= 5 ? 'Entraría en la parte alta del ranking.' : 'Entraría al final del ranking.'}</p>
         <div class="acts">${di < DIVS.length - 1 ? `<button class="ghost" data-act="up">Subir a ${DIVS[di + 1].name.toLowerCase()}</button>` : ''}${di > 0 ? `<button class="ghost" data-act="down">Bajar a ${DIVS[di - 1].name.toLowerCase()}</button>` : ''}
-        ${coach ? '<button class="ghost" data-act="release">Dejar a este luchador y buscar otro</button><button class="ghost" data-act="endcoach">Retirarme como entrenador</button>' : '<button class="ghost" data-act="retire">Retirarme</button>'}</div></details>`;
+        <button class="ghost" data-act="retire">Retirarme</button></div></details>`;
   } else if (ph === 'recovery') {
     const wk = st.recoverUntil - st.date;
     el.innerHTML = `<h3>Recuperación</h3><p>Descanso médico y vuelta al peso normal hasta ${C.dateLbl(st.recoverUntil)} (${wk} semanas). Durante ese tiempo el resto de la división sigue peleando.</p>${st.contract ? `<p><b>${ORG[st.contract.org].name}</b> quiere ficharlo: podrás responder cuando acabe la recuperación.</p>` : ''}<button class="big" data-act="recover">Avanzar hasta estar listo</button>`;
@@ -220,7 +217,7 @@ function renderPhase() {
     const cost = C.campCost(setup);
     el.innerHTML = `<h3>Preparar el campamento</h3><p>Contra <b>${esc(f.name)}</b> en ${C.dateLbl(c.fightDate)}${c.title ? ' · por el título' : ''}. Tienes <b>${eur(st.money)}</b>.</p>
       <p class="lbl">Gimnasio</p><div class="opts">${GYMS.map(g => `<button class="opt" data-gym="${g.id}" aria-pressed="${setup.gym === g.id}"><b>${g.name}</b><span>${g.cost ? eur(g.cost) : 'Gratis'} · ${g.desc}</span></button>`).join('')}</div>
-      <p class="lbl">Entrenadores especialistas (${eur(STAFF.coach.cost)} cada uno)</p><div class="opts">${Object.entries(DISC).filter(([, d]) => d.coach).map(([k, d]) => `<button class="opt" data-coach="${k}" aria-pressed="${setup.coaches.includes(k)}"><b>${d.name}${coach && st.coach.spec === k ? ' (tu especialidad)' : ''}</b><span>+30 % de mejora</span></button>`).join('')}</div>
+      <p class="lbl">Entrenadores especialistas (${eur(STAFF.coach.cost)} cada uno)</p><div class="opts">${Object.entries(DISC).filter(([, d]) => d.coach).map(([k, d]) => `<button class="opt" data-coach="${k}" aria-pressed="${setup.coaches.includes(k)}"><b>${d.name}</b><span>+30 % de mejora</span></button>`).join('')}</div>
       <p class="lbl">Equipo</p><div class="opts">${['nutri', 'fisio', 'analista'].map(k => `<button class="opt" data-staff="${k}" aria-pressed="${setup[k]}"><b>${STAFF[k].name} · ${eur(STAFF[k].cost)}</b><span>${STAFF[k].desc}</span></button>`).join('')}</div>
       <div class="acts"><button class="big" data-act="start" ${cost > st.money ? 'disabled' : ''}>Empezar campamento · ${eur(cost)}</button>${cost > st.money ? '<span class="warn">No te llega el dinero.</span>' : ''}</div>`;
   } else if (ph === 'camp') {
@@ -231,8 +228,7 @@ function renderPhase() {
       <p class="mute">Quedan ${left * 2} semanas · pelea en ${C.dateLbl(c.fightDate)} · ${GYMS.find(g => g.id === s.gym).name}${s.coaches.length ? ' · entrenadores: ' + s.coaches.map(k => DISC[k].name.toLowerCase()).join(', ') : ''}</p>
       <p>Peso: <b>${kg(c.cw)}</b> (empezó en ${kg(c.startW)}; límite ${d.kg} kg). Lo que falte se corta deshidratándose la última semana.</p>
       <p class="lbl">Qué entrenar estas 2 semanas</p>
-      <div class="opts">${Object.entries(DISC).map(([k, dd]) => `<button class="opt" data-disc="${k}" aria-pressed="${st.sel === k}"><b>${dd.name}${s.coaches.includes(k) ? ' ★' : ''}${coach && st.coach.spec === k ? ' ◆' : ''}</b><span>${k === 'estudio' ? `Informe del rival: ${c.scout}/3` : k === 'descanso' ? 'Baja el cansancio' : Object.keys(dd.gain).map(a => AN[a]).join(', ')}</span></button>`).join('')}</div>
-      ${coach ? '<p class="mute small">◆ Tu especialidad como entrenador: +20 % de mejora.</p>' : ''}
+      <div class="opts">${Object.entries(DISC).map(([k, dd]) => `<button class="opt" data-disc="${k}" aria-pressed="${st.sel === k}"><b>${dd.name}${s.coaches.includes(k) ? ' ★' : ''}</b><span>${k === 'estudio' ? `Informe del rival: ${c.scout}/3` : k === 'descanso' ? 'Baja el cansancio' : Object.keys(dd.gain).map(a => AN[a]).join(', ')}</span></button>`).join('')}</div>
       <p class="lbl">Intensidad</p>
       <div class="seg">${Object.entries(INTENS).map(([k, x]) => `<button data-int="${k}" aria-pressed="${st.inten === k}">${x.name}</button>`).join('')}</div>
       <p class="mute small">${st.inj > 0 ? 'Tiene una lesión leve: solo puede descansar o estudiar al rival.' : t.fat > 10 ? `Suave mejora poco y casi no cansa. Duro mejora más, cansa mucho, desgasta y puede lesionar${s.fisio ? ' (el fisio reduce el riesgo)' : ''}.` : ''}</p>
@@ -266,8 +262,6 @@ $('phase').onclick = e => {
   else if (a === 'weigh') { if (!st.camp.wi) C.weighIn(st); persist(); return renderPre(); }
   else if (a === 'up' || a === 'down') C.changeDivision(st, a === 'up' ? 1 : -1);
   else if (a === 'retire') { if (!confirm2('Confirmar: retirarme para siempre')) return; C.retire(st); }
-  else if (a === 'release') { if (!confirm2('Confirmar: dejar de entrenarlo')) return; C.releaseTrainee(st); }
-  else if (a === 'endcoach') { if (!confirm2('Confirmar: dejar de entrenar para siempre')) return; C.endCoaching(st); }
   else return;
   persist(); renderHub();
 };
@@ -408,9 +402,8 @@ function showResult() {
   $('rHow').textContent = draw ? 'Los jueces no se ponen de acuerdo' : howTxt(r, win ? m.name : o.name) + (title && win ? ` · cinturón de ${org.name}` : '');
   $('rCards').textContent = r.scores ? 'Tarjetas: ' + r.scores.map(([x, y]) => `${x}-${y}`).join(' · ') : '';
   $('rStats').innerHTML = statRows(m.name, o.name, a.tot, b.tot);
-  const cutTxt = money.coach ? `tu 30 % como entrenador` : `${Math.round(money.cut * 100)} % del representante`;
   const after = C.idxOf(st, m.id), mo = M().org;
-  $('rMoney').innerHTML = `Bolsa ${eur(money.pay)}${money.bonus ? ` + bonus por actuación de la noche ${eur(money.bonus)}` : ''}${money.fine ? ` − multa por no dar el peso ${eur(money.fine)}` : ''} → ${money.coach ? `para ti (${cutTxt})` : `menos el ${cutTxt}`} = <b>${eur(money.net)}</b>.<br>
+  $('rMoney').innerHTML = `Bolsa ${eur(money.pay)}${money.bonus ? ` + bonus por actuación de la noche ${eur(money.bonus)}` : ''}${money.fine ? ` − multa por no dar el peso ${eur(money.fine)}` : ''} − ${Math.round(money.cut * 100)} % del representante = <b>${eur(money.net)}</b>.<br>
     ${after > ORG[mo].ranked ? `Sin ranking en el ${DIV[m.div].name.toLowerCase()} de ${ORG[mo].name}.` : `Ahora es ${C.rankLbl(after, mo).toLowerCase()} del ${DIV[m.div].name.toLowerCase()} de ${ORG[mo].name}.`} Baja médica: ${money.rec} semanas.${money.exp.length ? ` La experiencia le hace mejorar en ${[...new Set(money.exp)].map(k => AN[k].toLowerCase()).join(', ')}.` : ''}
     ${money.contract ? `<br><b style="color:var(--gold)">¡${ORG[money.contract].name} quiere ficharlo!</b> Podrás responder cuando acabe la recuperación.` : ''}
     ${money.cutFrom ? `<br><b class="warn">${money.cutFrom} no le renueva el contrato tras tres derrotas seguidas: vuelve a ${ORG[mo].name}.</b>` : ''}`;
@@ -432,54 +425,19 @@ $('rNext').onclick = () => {
   if (!wasReplay && window.ADS) ADS.afterFight();
 };
 
-/* ---------- retirement, coaching, the end ---------- */
+/* ---------- retirement ---------- */
 function renderRetired() {
-  const end = st.phase === 'coachend', m = M();
+  const m = M(), best = ORGS[st.bestTier || 0];
   $('retWhy').textContent = st.retireWhy || '';
-  $('retCoachBox').hidden = true;
-  if (end) {
-    const k = st.coach;
-    $('retName').textContent = k.legacy.name;
-    $('retSum').innerHTML = `<div><b>${k.legacy.rec}</b><span>récord como luchador</span></div><div><b>${k.w}-${k.l}</b><span>récord de tus luchadores como entrenador</span></div><div><b>${k.titles}</b><span>${k.titles === 1 ? 'cinturón ganado como entrenador' : 'cinturones ganados como entrenador'}</span></div><div><b>${k.n}</b><span>${k.n === 1 ? 'luchador entrenado' : 'luchadores entrenados'}</span></div><div><b>${eur(st.money + C.assetsValue(st))}</b><span>patrimonio final</span></div><div><b>${C.yearOf(st.date)}</b><span>año del adiós</span></div>`;
-    $('retNew').className = 'big';
-    return show('retired');
-  }
-  const best = ORGS[st.bestTier || 0];
   $('retName').textContent = m.name;
   $('retSum').innerHTML = `<div><b>${rec(m)}</b><span>récord (${m.ko} KO, ${m.sub} sumisiones)</span></div><div><b>${st.titles}</b><span>${st.titles === 1 ? 'título ganado' : 'títulos ganados'}${st.champTier >= 0 ? ` (el mejor, en ${ORGS[st.champTier].name})` : ''}</span></div><div><b>${best.name}</b><span>la organización más alta a la que llegó</span></div><div><b>${C.ageMe(st)}</b><span>años al retirarse</span></div><div><b>${eur(st.earned)}</b><span>ganado en peleas</span></div><div><b>${eur(st.money + C.assetsValue(st))}</b><span>patrimonio (dinero y bienes)</span></div>`;
-  if (st.mode === 'fighter') {
-    const g = C.coachGrade(st);
-    $('retCoachTxt').textContent = [`Con tu carrera nadie te va a dar a una promesa: te toca empezar con un luchador flojo del Circuito Regional. Si lo haces bien, te llegarán mejores.`,
-      `Tu carrera te ha dado nombre: recibirás 3 informes de jóvenes prometedores y elegirás a quién entrenar.`,
-      `Eres una leyenda: los mejores jóvenes quieren entrenar contigo. Recibirás 3 informes de grandes promesas y elegirás tú.`][g] +
-      ' Serán 10 años: pagas sus campamentos, te llevas el 30 % de sus bolsas y puedes cambiar de luchador cuando quieras. Tus bienes y tu dinero siguen contigo.';
-    $('retCoachBox').hidden = false;
-  }
-  $('retNew').className = st.mode === 'fighter' ? 'ghost' : 'big';
   show('retired');
 }
-$('retCoach').onclick = () => { C.startCoaching(st); persist(); renderHub(); };
 $('retNew').onclick = () => { W = C.newWorld(); newTab = 'create'; renderNew(); show('new'); };
-function renderCoachSel() {
-  const k = st.coach, ids = (st.reports || []).filter(id => st.f[id]);
-  if (!ids.length) { st.reports = C.genReports(st); persist(); return renderCoachSel(); }
-  const single = ids.length === 1;
-  $('csKick').textContent = `${C.dateLbl(st.date)} · entrenador, año ${Math.min(10, Math.floor((st.date - k.from) / 52) + 1)} de 10 · ${k.w}-${k.l} como entrenador`;
-  $('csTitle').textContent = single ? 'Solo hay un luchador que quiera entrenar contigo' : 'Informes: elige a quién entrenar';
-  $('csTxt').textContent = single ? 'Todavía no tienes nombre como entrenador. Gana con él y llegarán jóvenes mejores.' : 'Tu analista ha visto a estos jóvenes. Los números son reales; el potencial es lo que cree que pueden llegar a ser.';
-  const potW = p => p >= 88 ? 'Puede ser campeón del mundo' : p >= 82 ? 'Muy alto' : p >= 76 ? 'Alto' : p >= 70 ? 'Normal' : 'Bajo';
-  $('csReps').innerHTML = ids.map(id => { const f = st.f[id], o = ORG[f.org];
-    return `<div class="panel"><p class="mute small">${o.name} · ${DIV[f.div].name}</p><h3>${esc(f.name)}</h3><p class="mute">${f.style} · ${f.country} · ${C.ageOf(f, st.date)} años · ${rec(f)} · ${bodyLbl(f)}</p>
-      ${attrRows(f, false)}<p class="small" style="margin-top:8px">Media ${ovr(f)} · Potencial: <b>${potW(f.pot)}</b></p><button class="big" data-take="${id}">Entrenar a ${esc(f.name.split(' ')[0])}</button></div>`; }).join('');
-  show('coachsel');
-}
-$('csReps').onclick = e => { const b = e.target.closest('[data-take]'); if (!b) return; C.takeTrainee(st, b.dataset.take); persist(); renderHub(); };
-$('csHome').onclick = renderStart;
-$('csEnd').onclick = e => { const b = e.currentTarget; if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Confirmar: dejar de entrenar'; return; } delete b.dataset.ok; b.textContent = 'Retirarme como entrenador'; C.endCoaching(st); persist(); renderHub(); };
 
 document.addEventListener('visibilitychange', () => {
   const live = (FT && !FT.done && !cornerOpen) || (RP && !RP.done);
   if (document.hidden && live) clearTimeout(timer); else if (!document.hidden && live && !$('fight').hidden) schedule();
 });
-if (st && (st.phase === 'retired' || st.phase === 'coachend')) renderRetired(); else renderStart();
+if (st && st.phase === 'retired') renderRetired(); else renderStart();
 })();
