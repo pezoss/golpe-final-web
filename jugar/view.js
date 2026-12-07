@@ -108,13 +108,21 @@ class Ring extends Phaser.Scene {
 
 const VIEW = window.VIEW = {
   game: null, ready: false, pending: null,
+  /* The canvas keeps its 960x540 drawing size and the page's CSS scales it (width:100%). Phaser's own FIT scaling
+     collapsed to 0x0 when the window changed size while the fight screen was hidden: that was the black screen.
+     If the phone drops the WebGL context (app sent to background), the game is rebuilt for the next fight. */
   boot(parent) {
-    if (this.game || !window.Phaser) return;
+    if (!window.Phaser) return;
+    if (this.game && this.lost) { try { this.game.destroy(true); } catch (e) {} this.game = null; this.ready = false; }
+    if (this.game) return;
+    this.lost = false;
     this.game = new Phaser.Game({type: Phaser.AUTO, parent, width: W, height: H, backgroundColor: '#0b0e16',
-      scale: {mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH}, scene: [Ring]});
+      scale: {mode: Phaser.Scale.NONE}, scene: [Ring]});
+    const cv = this.game.canvas;
+    if (cv) cv.addEventListener('webglcontextlost', () => { VIEW.lost = true; }, false);
   },
-  sc() { return this.game && this.game.scene.getScene('ring'); },
-  refresh() { if (this.game) this.game.scale.refresh(); },
+  sc() { return this.game && this.ready && this.game.scene.getScene('ring'); },
+  refresh() {},
   setup(lookA, lookB, reduce) {
     if (!this.ready) { this.pending = [lookA, lookB, reduce]; return; }
     const s = this.sc(); s.F = [mkF(lookA, 400, 1), mkF(lookB, 560, -1)]; s.reduce = reduce; s.trauma = 0;

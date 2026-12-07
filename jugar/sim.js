@@ -68,7 +68,7 @@ class Fight {
     const mods = (opts.mods || [0, 0]).map(m => m + gauss() * 3.6), study = opts.study || [0, 0], adj = opts.adj || [{}, {}];
     this.f = [a, b].map((F, i) => {
       const at = {}; for (const [k] of ATTR) at[k] = clamp(F.attr[k] + mods[i] + (adj[i][k] || 0), 20, 100);
-      return {F, at, hp: 100, stam: 100, maxStam: 100, plan: (opts.plans || [])[i] || 'equilibrado', study: study[i],
+      return {F, at, cm: F.cm || 178, reach: F.reach || F.cm || 180, hp: 100, stam: 100, maxStam: 100, plan: (opts.plans || [])[i] || 'equilibrado', study: study[i],
         tot: {sig: 0, sigAtt: 0, td: 0, tdAtt: 0, kd: 0, subAtt: 0, ctrl: 0, dmg: 0}, r: null};
     });
     this.round = 1; this.t = 0; this.pos = 'pie'; this.top = -1; this.done = false; this.result = null;
@@ -94,7 +94,9 @@ class Fight {
     const A = this.f[a], D = this.f[d], ev = [];
     const skill = kick ? A.at.pat : A.at.box;
     A.tot.sigAtt++; A.r.sigAtt++; this.drain(a, kick ? 2.2 : 1.3);
-    const acc = L((skill + this.edge(a) - D.at.def + (this.P(d).exp || 0)) / 24 - (kick ? .35 : .15) + (counter ? .5 : 0)) * this.mult(a) * 1.05;
+    // reach: the longer arms land more from range (counters happen up close, so they don't count)
+    const reach = counter ? 0 : clamp((A.reach - D.reach) / 36, -.28, .28);
+    const acc = L((skill + this.edge(a) - D.at.def + (this.P(d).exp || 0)) / 24 - (kick ? .35 : .15) + (counter ? .5 : 0) + reach) * this.mult(a) * 1.05;
     const what = kick ? pick(KICKS) : pick(STRIKES);
     if (Math.random() > acc) {
       ev.push({k: kick ? 'kick' : 'strike', by: a, hit: false, text: `${this.nm(d)} esquiva ${what} de ${this.nm(a)}.`});
@@ -125,7 +127,8 @@ class Fight {
   takedown(a, d) {
     const A = this.f[a], D = this.f[d];
     A.tot.tdAtt++; this.drain(a, 3);
-    const p = L((A.at.luc + this.edge(a) - D.at.luc) / 20 - .55) * this.mult(a) * 1.05;
+    // the shorter man gets under the hips more easily
+    const p = L((A.at.luc + this.edge(a) - D.at.luc) / 20 - .55 + clamp((D.cm - A.cm) / 60, -.15, .15)) * this.mult(a) * 1.05;
     if (Math.random() < p) {
       A.tot.td++; A.r.td++; this.pos = 'suelo'; this.top = a; this.drain(d, 1.5);
       return [{k: 'td', by: a, hit: true, text: `¡Derribo de ${this.nm(a)}! ${this.nm(d)} está de espaldas.`}];

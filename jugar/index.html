@@ -134,7 +134,7 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .clock b{display:block;font:400 28px/1.1 Anton,Impact,sans-serif}
 .clock span{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap}
 #stage{position:relative;width:100%;aspect-ratio:16/9;background:#0b0e16}
-#stage canvas{display:block}
+#stage canvas{display:block;width:100%!important;height:100%!important;object-fit:contain}
 #fStats{color:var(--mute);font-size:15px;margin:6px 0}
 .fctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #speeds button{padding:4px 14px;border:2px solid var(--line);font-weight:700}
@@ -185,6 +185,21 @@ label.f input{margin-top:4px}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 20px}
 .nums div{background:var(--p1);padding:12px}.nums b{display:block;font:400 30px/1.1 Anton,Impact,sans-serif}.nums span{color:var(--mute);font-size:15px}
 .ar{grid-template-columns:6.4em minmax(0,1fr) 3.6em}
+.htabs{flex-wrap:wrap}.htabs button{flex:1 1 30%;font-size:16px}
+.tv{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#1d2440;box-shadow:inset 4px 0 var(--gold);padding:10px 14px;margin-bottom:14px}
+.tv p{margin:0;flex:1 1 240px}.tv b{color:var(--gold)}
+.org{display:inline-block;font-weight:700;color:var(--gold)}
+.chg{background:var(--p2);padding:14px;margin:10px 0;box-shadow:inset 0 0 0 2px #6d8bff}
+.chg h2{font-size:26px}.chg .acts{margin-top:8px}
+.assets{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px}
+.assets li{display:flex;gap:10px;align-items:center;background:var(--p2);padding:8px 10px}
+.assets li div{flex:1}.assets small{display:block;color:var(--mute)}
+.assets button{border:2px solid var(--line);padding:4px 12px;font-weight:700;min-height:40px}
+.assets button.buy{border-color:var(--gold);color:var(--gold)}
+.reps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.reps .panel h3{font-size:26px;margin-bottom:4px}
+.reps .big{width:100%;margin-top:10px}
+#coachsel .sub{font-size:19px;margin-top:8px;max-width:46em}
 @media (max-width:760px){.fgrid2,.nums{grid-template-columns:minmax(0,1fr)}.money{text-align:left}}
 </style>
 </head>
@@ -211,19 +226,23 @@ label.f input{margin-top:4px}
     <p class="warn" id="overwrite" hidden>Empezar una carrera nueva borra la que tienes guardada.</p>
     <div class="tabs" id="newTabs"><button class="tab" data-t="create">Crear mi luchador</button><button class="tab" data-t="pick">Elegir uno existente</button></div>
     <form id="createBox" class="panel create" novalidate>
-      <p class="mute">Empiezas con 25 años, récord 0-0, sin ranking y 20.000 € ahorrados. Nadie te conoce todavía.</p>
+      <p class="mute">Empiezas con 25 años, récord 0-0 y 20.000 € ahorrados, peleando en el Circuito Regional. Nadie te conoce todavía: gana y las organizaciones grandes te llamarán.</p>
       <div class="fgrid2">
         <label class="f">Nombre<input type="text" id="cName" maxlength="30" autocomplete="off" required></label>
         <label class="f">Apodo (opcional)<input type="text" id="cNick" maxlength="24" autocomplete="off"></label>
         <label class="f">País<select id="cCountry"></select></label>
         <label class="f">Estilo<select id="cStyle"></select></label>
         <label class="f">División<select id="cDiv"></select></label>
-        <p class="mute" id="cStyleTxt" style="align-self:end"></p>
+        <label class="f">Altura<select id="cCm"></select></label>
+        <p class="mute" id="cStyleTxt"></p>
+        <p class="mute" id="cBody"></p>
       </div>
       <p class="warn" id="cErr"></p>
       <button class="big" type="submit">Empezar carrera</button>
     </form>
     <div id="pickBox" hidden>
+      <div class="tabs" id="orgTabs"></div>
+      <p class="mute small" id="orgDesc"></p>
       <div class="tabs" id="divTabs"></div>
       <div class="pickgrid">
         <div class="panel scroll"><table><thead><tr><th>Rk</th><th>Luchador</th><th>Estilo</th><th class="n">Edad</th><th class="n">Récord</th><th class="n">Media</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
@@ -246,14 +265,16 @@ label.f input{margin-top:4px}
     <div class="top">
       <div class="bigov"><span id="hOvr"></span><small>media</small></div>
       <div class="who"><p class="kick" id="hDate" style="margin:0"></p><h2 id="hName"></h2><p class="mute" id="hInfo" style="margin:4px 0 0"></p></div>
-      <div class="money"><small>Dinero</small><b id="hMoney"></b></div>
+      <div class="money"><small>Dinero</small><b id="hMoney"></b><small id="hAssets"></small></div>
       <svg id="beltMark" viewBox="0 0 320 110" role="img" aria-label="Campeón" hidden><use href="#beltS"/></svg>
       <button id="homeBtn" class="ghost">Inicio</button>
     </div>
+    <div id="tvBar" class="tv" hidden></div>
     <div class="hub">
       <div class="panel">
-        <h3>Tu luchador</h3>
+        <h3 id="hWho">Tu luchador</h3>
         <div id="hAttrs"></div>
+        <p class="small" id="hBody"></p>
         <p class="mute small" id="hAge"></p>
         <p id="hWeight"></p>
         <div class="meter"><b id="fatBar"></b></div><p class="small" id="fatTxt"></p>
@@ -261,7 +282,7 @@ label.f input{margin-top:4px}
       </div>
       <div class="panel camp" id="phase"></div>
       <div class="panel">
-        <div class="htabs" id="hubTabs"><button data-t="rank">Ranking</button><button data-t="news">Noticias</button><button data-t="hist">Historial</button><button data-t="fin">Dinero</button></div>
+        <div class="htabs" id="hubTabs"><button data-t="rank">Ranking</button><button data-t="news">Noticias</button><button data-t="hist">Historial</button><button data-t="titles">Títulos</button><button data-t="fin">Dinero</button><button data-t="inv">Bienes</button></div>
         <div id="tabBody"></div>
       </div>
     </div>
@@ -326,7 +347,22 @@ label.f input{margin-top:4px}
     <h1 id="retName"></h1>
     <p id="retWhy" class="sub"></p>
     <div class="nums" id="retSum"></div>
-    <button id="retNew" class="big">Empezar otra carrera</button>
+    <div id="retCoachBox" class="panel" style="margin-bottom:16px" hidden>
+      <h3>¿Y ahora? Diez años como entrenador</h3>
+      <p id="retCoachTxt"></p>
+      <button id="retCoach" class="big">Ser entrenador</button>
+    </div>
+    <button id="retNew" class="ghost">Empezar otra carrera</button>
+  </div>
+</section>
+
+<section id="coachsel" class="scr" hidden>
+  <div class="wrap">
+    <p class="kick" id="csKick"></p>
+    <h2 id="csTitle"></h2>
+    <p class="sub" id="csTxt"></p>
+    <div class="reps" id="csReps"></div>
+    <div class="acts" style="margin-top:16px"><button id="csHome" class="ghost">Inicio</button><button id="csEnd" class="ghost">Retirarme como entrenador</button></div>
   </div>
 </section>
 
